@@ -13,8 +13,8 @@ import tiktoken
 from celery import shared_task
 from celery.utils.log import get_task_logger
 
-from app.tasks._utils import UmaiBaseTask, publish_task_done
 from app.services.embedding_service import embed_texts_sync
+from app.tasks._utils import UmaiBaseTask, publish_task_done
 
 logger = get_task_logger(__name__)
 
@@ -83,6 +83,7 @@ def process_document(
     Returns: {"knowledge_id": str, "text_length": int, "status": "ok"}
     """
     import base64
+
     from app.core.database import sync_session
     from app.models.workspace import KnowledgeItem
 
@@ -189,6 +190,7 @@ def process_and_embed(
     단일 태스크로 전체 파이프라인 실행 (체이닝 없이 간단하게).
     """
     import base64
+
     from app.core.database import sync_session
     from app.models.workspace import KnowledgeItem
 
@@ -201,7 +203,9 @@ def process_and_embed(
         # 오탐(false positive) 시에는 중복 처리될 수 있으나,
         # 미탐(false negative)은 없음 — 안전한 방향의 오류.
         import hashlib as _hlib
-        from app.core.redis import bloom_check, bloom_add as _bloom_add
+
+        from app.core.redis import bloom_add as _bloom_add
+        from app.core.redis import bloom_check
         _doc_fingerprint = _hlib.sha256(raw).hexdigest()
         # Bloom filter 조회는 동기 컨텍스트에서 실행 불가 → asyncio 없이 직접 Redis 사용
         import asyncio as _asyncio

@@ -14,7 +14,6 @@ import re
 
 import httpx
 
-
 # ── 도메인 예외 ───────────────────────────────────────────────────────────────
 
 class TitleGenerationError(Exception):

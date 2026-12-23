@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ErrCode
-from app.core.redis import session_set, access_set, user_cache_del
+from app.core.redis import access_set, session_set, user_cache_del
 from app.core.security import create_access_token, create_refresh_token
 from app.models.user import User
 from app.schemas.auth import TokenResponse

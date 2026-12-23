@@ -17,16 +17,16 @@ import redis as _sync_redis
 from celery import Task
 
 from app.core.config import settings
-from app.core.redis_keys import key_task_notification, key_dlq
+from app.core.redis_keys import key_dlq, key_task_notification
 
 try:
     import httpx as _httpx
     from tenacity import (
+        before_sleep_log,
         retry,
         retry_if_exception_type,
         stop_after_attempt,
         wait_exponential_jitter,
-        before_sleep_log,
     )
 
     _TRANSIENT_ERRORS = (

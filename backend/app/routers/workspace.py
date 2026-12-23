@@ -16,15 +16,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.constants import (
     RATE_WORKSPACE_ITEM_WRITE,
-    RATE_WORKSPACE_KNOWLEDGE_UPLOAD,
     RATE_WORKSPACE_KNOWLEDGE_DELETE,
+    RATE_WORKSPACE_KNOWLEDGE_UPLOAD,
 )
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.models.user import User
 from app.routers.deps import get_current_user
-from app.services.workspace_service import WorkspaceService, WorkspaceItemType
-
-from app.core.limiter import limiter
+from app.services.workspace_service import WorkspaceItemType, WorkspaceService
 
 router = APIRouter(prefix="/workspace", tags=["workspace"])
 
@@ -147,6 +146,7 @@ async def list_knowledge(
 ):
     """Cursor-based pagination — cursor는 이전 응답의 next_cursor 값."""
     from sqlalchemy import select as _select
+
     from app.models.workspace import KnowledgeItem as _KI
 
     q = _select(_KI).where(_KI.user_id == user.id)

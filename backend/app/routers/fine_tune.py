@@ -48,11 +48,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.constants import RATE_FINE_TUNE_DATASET, RATE_FINE_TUNE_JOB
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.models.fine_tune import FineTuneJob, TrainingDataset
 from app.models.user import User
 from app.routers.deps import get_current_user
-
-from app.core.limiter import limiter
 
 router = APIRouter(prefix="/fine-tune", tags=["fine-tune"], redirect_slashes=False)
 _logger = _ft_logger.getLogger(__name__)

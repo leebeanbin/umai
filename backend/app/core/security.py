@@ -6,7 +6,6 @@ from jose import JWTError, jwt
 
 from app.core.config import settings
 
-
 # ── Password ──────────────────────────────────────────────────────────────────
 
 def hash_password(password: str) -> str:

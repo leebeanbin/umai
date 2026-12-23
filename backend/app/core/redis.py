@@ -42,19 +42,34 @@ import time
 import uuid as _uuid
 
 from redis.asyncio import Redis, from_url
+
 from app.core.config import settings
-from app.core.redis_keys import (
-    key_access, key_session, key_user_cache,
-    key_oauth_code, key_oauth_origin,
-    key_ws_rate_limit, key_embed_query, key_http_rate_limit,
-    key_dau,
+from app.core.constants import (
+    OAUTH_CODE_TTL as _OAUTH_CODE_TTL,
 )
 from app.core.constants import (
-    REDIS_MAX_CONNECTIONS, REDIS_SOCKET_CONNECT_TIMEOUT, REDIS_SOCKET_TIMEOUT,
-    USER_CACHE_TTL as _USER_CACHE_TTL,
-    OAUTH_CODE_TTL as _OAUTH_CODE_TTL,
     OAUTH_ORIGIN_TTL as _OAUTH_ORIGIN_TTL,
-    WS_RATE_LIMIT_WINDOW, WS_RATE_LIMIT_PER_MINUTE,
+)
+from app.core.constants import (
+    REDIS_MAX_CONNECTIONS,
+    REDIS_SOCKET_CONNECT_TIMEOUT,
+    REDIS_SOCKET_TIMEOUT,
+    WS_RATE_LIMIT_PER_MINUTE,
+    WS_RATE_LIMIT_WINDOW,
+)
+from app.core.constants import (
+    USER_CACHE_TTL as _USER_CACHE_TTL,
+)
+from app.core.redis_keys import (
+    key_access,
+    key_dau,
+    key_embed_query,
+    key_http_rate_limit,
+    key_oauth_code,
+    key_oauth_origin,
+    key_session,
+    key_user_cache,
+    key_ws_rate_limit,
 )
 
 _redis: Redis | None = None

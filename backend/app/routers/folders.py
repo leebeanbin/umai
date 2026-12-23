@@ -9,16 +9,23 @@
 - DELETE /folders/{id}         폴더 삭제
 """
 import uuid
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.limiter import limiter
 from app.core.constants import RATE_FOLDER_WRITE
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.models.user import User
 from app.routers.deps import get_current_user
+from app.schemas.chat import (
+    ChatOut,
+    CreateFolderRequest,
+    FolderDetailOut,
+    FolderOut,
+    UpdateFolderRequest,
+)
 from app.services.folder_service import FolderService
-from app.schemas.chat import ChatOut, CreateFolderRequest, FolderDetailOut, FolderOut, UpdateFolderRequest
 
 router = APIRouter(prefix="/folders", tags=["folders"])
 

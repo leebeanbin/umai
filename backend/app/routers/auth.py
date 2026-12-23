@@ -13,38 +13,47 @@ import logging
 import secrets
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from authlib.integrations.starlette_client import OAuth, OAuthError
 
 from app.core.config import settings
 from app.core.constants import (
-    REFRESH_COOKIE_MAX_AGE, OAUTH_STATE_BYTES,
-    RATE_AUTH_REFRESH, RATE_AUTH_LOGOUT, RATE_AUTH_OAUTH,
-    RATE_AUTH_ONBOARD, RATE_AUTH_TOKEN_EXCH, RATE_AUTH_UPDATE_ME,
+    OAUTH_STATE_BYTES,
+    RATE_AUTH_LOGOUT,
+    RATE_AUTH_OAUTH,
+    RATE_AUTH_ONBOARD,
+    RATE_AUTH_REFRESH,
+    RATE_AUTH_TOKEN_EXCH,
+    RATE_AUTH_UPDATE_ME,
+    REFRESH_COOKIE_MAX_AGE,
 )
 from app.core.database import get_db
 from app.core.errors import ErrCode
-from app.models.settings import SystemSettings
-from app.core.redis import (
-    session_get, session_del,
-    access_del,
-    user_cache_del, oauth_code_set, oauth_code_pop,
-    oauth_origin_set, oauth_origin_pop,
-)
-from app.models.user import User
-from fastapi.responses import JSONResponse
-from app.schemas.auth import (
-    AccessTokenResponse, UserOut, OnboardRequest,
-)
-from app.routers.deps import get_current_user
-from app.services.auth_service import get_or_create_oauth_user, make_tokens
-
 from app.core.limiter import limiter
+from app.core.redis import (
+    access_del,
+    oauth_code_pop,
+    oauth_code_set,
+    oauth_origin_pop,
+    oauth_origin_set,
+    session_del,
+    session_get,
+    user_cache_del,
+)
+from app.models.settings import SystemSettings
+from app.models.user import User
+from app.routers.deps import get_current_user
+from app.schemas.auth import (
+    AccessTokenResponse,
+    OnboardRequest,
+    UserOut,
+)
+from app.services.auth_service import get_or_create_oauth_user, make_tokens
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])

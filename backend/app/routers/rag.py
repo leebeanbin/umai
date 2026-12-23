@@ -56,20 +56,23 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import (
-    RAG_DEFAULT_TOP_K, RAG_MAX_TOP_K, RAG_MAX_QUERY_LENGTH,
-    RAG_MAX_KNOWLEDGE_ITEMS, RAG_CONTENT_CHUNK_STRIDE, RAG_CONTENT_CHUNK_SIZE,
+    RAG_CONTENT_CHUNK_SIZE,
+    RAG_CONTENT_CHUNK_STRIDE,
+    RAG_DEFAULT_TOP_K,
+    RAG_MAX_KNOWLEDGE_ITEMS,
+    RAG_MAX_QUERY_LENGTH,
+    RAG_MAX_TOP_K,
     RATE_RAG_SEARCH,
 )
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.core.redis import embed_query_cache_get, embed_query_cache_set, get_redis
 from app.models.user import User
 from app.models.workspace import KnowledgeItem
 from app.routers.deps import get_current_user
 from app.services.embedding_service import embed_query_async
-from app.services.reranker import rerank as _rerank
 from app.services.hybrid_search import reciprocal_rank_fusion as _rrf
-
-from app.core.limiter import limiter
+from app.services.reranker import rerank as _rerank
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/rag", tags=["rag"])

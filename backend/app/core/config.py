@@ -34,8 +34,9 @@ DB를 분리하면 `FLUSHDB`로 특정 용도의 데이터만 초기화할 수 �
 Redis 모니터링 시 용도별 메모리 사용량을 구분할 수 있다.
 """
 import warnings
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _INSECURE_DEFAULT = "change-me-in-production"
 

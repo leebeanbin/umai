@@ -65,16 +65,20 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import (
-    RATE_WORKFLOW_CREATE, RATE_WORKFLOW_UPDATE, RATE_WORKFLOW_DELETE,
-    RATE_WORKFLOW_RUN, RATE_WORKFLOW_RESUME, RATE_WORKFLOW_CANCEL,
+    RATE_WORKFLOW_CANCEL,
+    RATE_WORKFLOW_CREATE,
+    RATE_WORKFLOW_DELETE,
+    RATE_WORKFLOW_RESUME,
+    RATE_WORKFLOW_RUN,
+    RATE_WORKFLOW_UPDATE,
 )
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.core.redis import get_redis
 from app.core.redis_keys import key_workflow_suspend
-from app.models.workflow import Workflow, WorkflowRun, WorkflowRunStep
-from app.core.limiter import limiter
-from app.routers.deps import get_current_user, get_owned_or_404
 from app.models.user import User
+from app.models.workflow import Workflow, WorkflowRun, WorkflowRunStep
+from app.routers.deps import get_current_user, get_owned_or_404
 
 router = APIRouter(prefix="/workflow", tags=["workflow"], redirect_slashes=False)
 

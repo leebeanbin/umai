@@ -21,8 +21,8 @@ from celery.utils.log import get_task_logger
 from PIL import Image
 
 from app.core.config import settings
-from app.core.redis_keys import key_task_dalle_cache
 from app.core.model_registry import OPENAI_DALLE_3, OPENAI_GPT_IMAGE_1
+from app.core.redis_keys import key_task_dalle_cache
 from app.tasks._utils import UmaiBaseTask, publish_task_done
 
 logger = get_task_logger(__name__)
@@ -322,7 +322,8 @@ def remove_background(
     Returns: {"b64": str, "format": "PNG", "width": int, "height": int}  (RGBA PNG, 투명 배경)
     """
     try:
-        from rembg import remove as rembg_remove, new_session
+        from rembg import new_session
+        from rembg import remove as rembg_remove
         raw = _load_image_bytes(source)
         session = new_session(model)
         kwargs: dict = {"session": session}

@@ -66,8 +66,8 @@ from celery.utils.log import get_task_logger
 
 from app.core.database import sync_session
 from app.core.redis_keys import key_workflow_suspend
-from app.tasks._utils import UmaiBaseTask, publish_workflow_event, _get_redis
 from app.models.workflow import Workflow, WorkflowRun, WorkflowRunStep
+from app.tasks._utils import UmaiBaseTask, _get_redis, publish_workflow_event
 
 logger = get_task_logger(__name__)
 

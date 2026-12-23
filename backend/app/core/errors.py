@@ -11,6 +11,7 @@ main.py의 global handler가 JSONResponse로 변환한다.
     raise ErrCode.ALREADY_MEMBER.exc()
 """
 from __future__ import annotations
+
 from enum import Enum
 
 

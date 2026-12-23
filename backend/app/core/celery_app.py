@@ -20,8 +20,10 @@ from kombu import Exchange, Queue
 
 from app.core.config import settings
 from app.core.constants import (
-    TASK_SOFT_TIME_LIMIT, TASK_HARD_TIME_LIMIT,
-    TASK_VISIBILITY_TIMEOUT, TASK_RESULT_EXPIRE,
+    TASK_HARD_TIME_LIMIT,
+    TASK_RESULT_EXPIRE,
+    TASK_SOFT_TIME_LIMIT,
+    TASK_VISIBILITY_TIMEOUT,
 )
 
 celery_app = Celery(

@@ -23,16 +23,19 @@ from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.constants import RATE_ADMIN_USER_WRITE, RATE_ADMIN_SETTINGS_WRITE, RATE_ADMIN_OLLAMA_WRITE
+from app.core.constants import (
+    RATE_ADMIN_OLLAMA_WRITE,
+    RATE_ADMIN_SETTINGS_WRITE,
+    RATE_ADMIN_USER_WRITE,
+)
 from app.core.database import get_db
 from app.core.errors import ErrCode
-from app.models.user import User
-from app.models.chat import Chat, Message
-from app.models.settings import SystemSettings, DEFAULT_SETTINGS
-from app.schemas.chat import RatingEntryOut
-from app.routers.deps import require_admin, get_current_user
-
 from app.core.limiter import limiter
+from app.models.chat import Chat, Message
+from app.models.settings import DEFAULT_SETTINGS, SystemSettings
+from app.models.user import User
+from app.routers.deps import get_current_user, require_admin
+from app.schemas.chat import RatingEntryOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["admin"])

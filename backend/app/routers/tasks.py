@@ -20,26 +20,32 @@ import logging
 from typing import Any, Literal
 
 from celery.result import AsyncResult
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.celery_app import celery_app
-from app.core.redis_keys import key_task_owner
 from app.core.constants import (
+    MAX_DOCUMENT_CHARS,
+    MAX_DOCUMENT_PAGES,
+    MAX_FILE_SIZE_BYTES,
+    RATE_TASK_AI_AGENT,
+    RATE_TASK_AI_SEARCH,
+    RATE_TASK_IMAGE,
+    RATE_TASK_IMAGE_EDIT,
+    RATE_TASK_IMAGE_GEN,
+    RATE_TASK_KNOWLEDGE,
     SUPPORTED_DOCUMENT_TYPES,
-    TASK_OWNER_TTL, MAX_FILE_SIZE_BYTES, MAX_DOCUMENT_CHARS, MAX_DOCUMENT_PAGES,
-    RATE_TASK_KNOWLEDGE, RATE_TASK_IMAGE, RATE_TASK_IMAGE_GEN, RATE_TASK_IMAGE_EDIT,
-    RATE_TASK_AI_AGENT, RATE_TASK_AI_SEARCH,
+    TASK_OWNER_TTL,
 )
 from app.core.database import get_db
+from app.core.limiter import limiter
 from app.core.redis import get_redis
-from app.routers.deps import get_current_user
+from app.core.redis_keys import key_task_owner
 from app.models.user import User
 from app.models.workspace import KnowledgeItem
-
-from app.core.limiter import limiter
+from app.routers.deps import get_current_user
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 

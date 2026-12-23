@@ -25,13 +25,15 @@ import uuid
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.core.redis_keys import key_chat_channel, key_task_notification
 from app.core.constants import (
-    WS_MAX_CONN_PER_USER_PER_ROOM, WS_MAX_CONN_TASK_CHANNEL,
-    WS_MAX_MESSAGE_BYTES, WS_TOKEN_REVALIDATE_INTERVAL,
+    WS_MAX_CONN_PER_USER_PER_ROOM,
+    WS_MAX_CONN_TASK_CHANNEL,
+    WS_MAX_MESSAGE_BYTES,
+    WS_TOKEN_REVALIDATE_INTERVAL,
 )
 from app.core.database import AsyncSessionLocal
 from app.core.redis import access_get, check_ws_rate_limit, get_pubsub_client
+from app.core.redis_keys import key_chat_channel, key_task_notification
 from app.services.chat_service import ChatService
 
 _WS_AUTH_TIMEOUT = 5.0  # 초: first-message 인증 대기 타임아웃

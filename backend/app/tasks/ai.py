@@ -26,10 +26,10 @@ from celery import shared_task
 from celery.utils.log import get_task_logger
 
 from app.core.config import settings
-from app.core.http_headers import openai_auth_headers, anthropic_auth_headers
+from app.core.http_headers import anthropic_auth_headers, openai_auth_headers
 from app.core.model_registry import CONTEXT_WINDOW, MAX_TOKENS_RESERVE
-from app.tasks._utils import UmaiBaseTask, publish_task_done
 from app.services.embedding_service import embed_query_sync
+from app.tasks._utils import UmaiBaseTask, publish_task_done
 
 logger = get_task_logger(__name__)
 
@@ -126,13 +126,15 @@ def _knowledge_search(query: str, top_k: int = 5, user_id: str | None = None) ->
         return json.dumps({"results": [], "note": "user_id required for knowledge search"})
     try:
         import math
+
         from app.core.database import sync_session
         from app.models.workspace import KnowledgeItem
 
         # 임베딩 벡터 가져오기
         with sync_session() as db:
-            from sqlalchemy import select as sa_select
             import uuid
+
+            from sqlalchemy import select as sa_select
             uid = uuid.UUID(user_id) if isinstance(user_id, str) else user_id
             rows = db.execute(
                 sa_select(KnowledgeItem).where(KnowledgeItem.user_id == uid)

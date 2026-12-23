@@ -1,11 +1,10 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Integer, DateTime
+from sqlalchemy import DateTime, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-
 
 DEFAULT_SETTINGS: dict = {
     "general": {

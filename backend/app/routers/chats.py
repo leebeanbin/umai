@@ -17,42 +17,59 @@
 import asyncio
 import logging
 import uuid
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.constants import (
-    CHAT_LIST_DEFAULT_LIMIT, CHAT_LIST_MAX_LIMIT,
-    CHAT_MSG_DEFAULT_LIMIT, CHAT_MSG_MAX_LIMIT,
-    MSG_SAVE_MAX_RETRIES,
-    RATE_CHAT_CREATE, RATE_CHAT_MESSAGE,
-    RATE_CHAT_UPDATE, RATE_CHAT_DELETE, RATE_CHAT_TITLE, RATE_CHAT_MEMBER,
-    RATE_CHAT_MSG_BATCH, RATE_CHAT_MSG_RATING,
-)
-from app.core.database import get_db, AsyncSessionLocal
-from app.models.chat import Message
-from app.models.user import User
-from app.routers.deps import get_current_user
 from app.core.config import settings
+from app.core.constants import (
+    CHAT_LIST_DEFAULT_LIMIT,
+    CHAT_LIST_MAX_LIMIT,
+    CHAT_MSG_DEFAULT_LIMIT,
+    CHAT_MSG_MAX_LIMIT,
+    MSG_SAVE_MAX_RETRIES,
+    RATE_CHAT_CREATE,
+    RATE_CHAT_DELETE,
+    RATE_CHAT_MEMBER,
+    RATE_CHAT_MESSAGE,
+    RATE_CHAT_MSG_BATCH,
+    RATE_CHAT_MSG_RATING,
+    RATE_CHAT_TITLE,
+    RATE_CHAT_UPDATE,
+)
+from app.core.database import AsyncSessionLocal, get_db
 from app.core.errors import ErrCode
 from app.core.limiter import limiter
 from app.core.redis import publish_event
 from app.core.redis_keys import key_chat_channel
+from app.models.chat import Message
+from app.models.user import User
+from app.routers.deps import get_current_user
+from app.schemas.chat import (
+    AddMessageRequest,
+    ChatDetailOut,
+    ChatMemberOut,
+    ChatOut,
+    CreateChatRequest,
+    GenerateTitleRequest,
+    GenerateTitleResponse,
+    InviteMemberRequest,
+    MessageBatchCreate,
+    MessageOut,
+    RateMessageRequest,
+    RateMessageResponse,
+    UpdateChatRequest,
+    UpdateMemberRoleRequest,
+)
 from app.services.chat_service import ChatService
 from app.services.title_service import (
-    TitleService,
     OllamaConnectionError,
-    OllamaTimeoutError,
     OllamaModelNotFoundError,
+    OllamaTimeoutError,
     TitleGenerationError,
-)
-from app.schemas.chat import (
-    AddMessageRequest, ChatDetailOut, ChatMemberOut, ChatOut, MessageOut,
-    CreateChatRequest, InviteMemberRequest, UpdateChatRequest,
-    UpdateMemberRoleRequest, GenerateTitleRequest, GenerateTitleResponse,
-    RateMessageRequest, RateMessageResponse,
-    MessageBatchCreate,
+    TitleService,
 )
 
 logger = logging.getLogger(__name__)
