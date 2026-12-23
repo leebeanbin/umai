@@ -98,6 +98,18 @@ def test_app(_create_tables):
     return app
 
 
+# ── 요청 한도 초기화 ──────────────────────────────────────────────────────────
+# 엔드포인트 limiter(@limiter.limit)는 메모리에 횟수를 쌓아 테스트끼리 공유합니다.
+# 같은 엔드포인트를 많이 부르는 테스트가 뒤에 오면 429가 나므로, 테스트마다 비웁니다.
+# (한도 자체는 켜 둔 채라 한 테스트 안에서 한도를 넘기면 여전히 429)
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from app.core.limiter import limiter
+    limiter.reset()
+    yield
+
+
 # ── 테스트 단위 DB 세션 (session-scoped 엔진 재사용) ──────────────────────────
 
 @pytest.fixture
