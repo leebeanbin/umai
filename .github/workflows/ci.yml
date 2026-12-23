@@ -54,9 +54,10 @@ jobs:
       - run: cd backend && uv sync --frozen --dev
       - name: Verify requirements.txt is in sync with uv.lock
         run: |
-          cd backend && uv export --no-dev --no-hashes -o requirements.check.txt
-          diff requirements.txt requirements.check.txt || (echo "requirements.txt is out of sync. Run: uv export --no-dev --no-hashes -o requirements.txt" && exit 1)
-          rm requirements.check.txt
+          # Export over the committed file with the same name: the header records the output path,
+          # so exporting to another name and diffing always failed.
+          cd backend && uv export --no-dev --no-hashes -o requirements.txt
+          git diff --exit-code requirements.txt || (echo "requirements.txt is out of sync. Run: uv export --no-dev --no-hashes -o requirements.txt" && exit 1)
       - run: cd backend && uv run ruff check app/
       - run: cd backend && uv run pytest tests/ -x --timeout=60 -q
         env:
