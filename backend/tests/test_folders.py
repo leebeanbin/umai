@@ -9,7 +9,6 @@ TDD 커버 항목:
 - DELETE /folders/{id}      : 삭제 204, 403 타인, 폴더 삭제 후 채팅은 유지 (folder_id=NULL)
 """
 import pytest
-from app.models.user import User
 
 
 @pytest.fixture

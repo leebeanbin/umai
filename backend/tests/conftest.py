@@ -9,19 +9,19 @@
 """
 import os
 import sys
+
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from app.core.database import Base, get_db
-from app.core.security import create_access_token
 from app.core.redis import access_set
-from app.models import user, chat, workspace   # noqa: F401
-from app.models import settings as _           # noqa: F401
-from app.models import workflow, fine_tune     # noqa: F401
+from app.core.security import create_access_token
+from app.models import chat, fine_tune, user, workflow, workspace  # noqa: F401
+from app.models import settings as _  # noqa: F401
 
 _ASYNC_URL = (
     os.getenv("TEST_DATABASE_URL")
@@ -68,12 +68,14 @@ def test_app(_create_tables):
     from fastapi import FastAPI, Request
     from fastapi.responses import JSONResponse
     from starlette.middleware.sessions import SessionMiddleware
+
     from app.core.errors import AppException
-    from app.routers import auth, chats, folders, admin, workspace as ws
-    from app.routers import tasks as tasks_router
-    from app.routers import rag as rag_router
-    from app.routers import workflows as workflows_router
+    from app.routers import admin, auth, chats, folders
     from app.routers import fine_tune as fine_tune_router
+    from app.routers import rag as rag_router
+    from app.routers import tasks as tasks_router
+    from app.routers import workflows as workflows_router
+    from app.routers import workspace as ws
 
     app = FastAPI()
     # SessionMiddleware는 필요 (OAuth state), SlowAPI는 제외 (loop 충돌)

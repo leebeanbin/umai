@@ -12,9 +12,7 @@ TDD 커버 항목:
 - GET  /admin/settings/public : 인증 없이 접근 가능
 - GET  /admin/models   : 인증 유저에게 모델 목록 반환
 """
-import pytest
 import uuid
-
 
 # ── /admin/users ──────────────────────────────────────────────────────────────
 

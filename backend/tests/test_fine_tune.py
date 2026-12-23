@@ -13,7 +13,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
-from app.models.fine_tune import FineTuneJob, TrainingDataset
+
+from app.models.fine_tune import FineTuneJob
 
 # ── 헬퍼 ─────────────────────────────────────────────────────────────────────
 

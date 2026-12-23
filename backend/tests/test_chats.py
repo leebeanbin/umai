@@ -15,8 +15,8 @@ TDD 커버 항목:
 - DELETE /chats/{id}/members/{uid} : 추방, owner 추방 불가
 """
 import pytest
-from app.models.user import User
 
+from app.models.user import User
 
 # ── 헬퍼 픽스처 ──────────────────────────────────────────────────────────────
 

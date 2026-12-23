@@ -10,12 +10,11 @@ TDD 커버 항목:
 - POST   /workflow/runs/{rid}/resume : suspended 아닌 상태 → 400
 """
 import uuid
-from unittest.mock import patch, MagicMock
-from datetime import datetime, timezone
+from unittest.mock import MagicMock, patch
 
 import pytest
-from app.models.workflow import Workflow, WorkflowRun
 
+from app.models.workflow import WorkflowRun
 
 # ── 헬퍼 픽스처 ──────────────────────────────────────────────────────────────
 

@@ -28,12 +28,12 @@ RAG 순수 함수 단위 테스트 (DB/네트워크 불필요).
 """
 
 import math
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 
 from app.routers.rag import _cosine_similarity, _keyword_search
 from app.services.embedding_service import embed_query_async as _embed_query
-
 
 # ── _cosine_similarity ─────────────────────────────────────────────────────────
 

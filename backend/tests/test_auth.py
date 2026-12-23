@@ -8,9 +8,8 @@ TDD 커버 항목:
 - POST /auth/refresh : 유효한 refresh 토큰으로 갱신
 - OAuth 비활성화 시 403 반환
 """
-from app.core.security import create_refresh_token
 from app.core.redis import session_set
-
+from app.core.security import create_refresh_token
 
 # ── /auth/me ─────────────────────────────────────────────────────────────────
 

@@ -12,8 +12,6 @@ TDD 커버 항목:
 - POST /tasks/documents/extract : 응답 구조 검증 (text, char_count, filename, mode, truncated)
 """
 import io
-import pytest
-
 
 # ── 인증 ──────────────────────────────────────────────────────────────────────
 
