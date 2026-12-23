@@ -85,7 +85,8 @@ async def test_get_workflow_other_user_returns_403(client, user_headers, workflo
 async def test_run_workflow_returns_202(client, admin_headers, workflow):
     """Celery apply_async를 모킹하고 실행 시작 202 확인."""
     mock_result = MagicMock()
-    with patch("app.routers.workflows.execute_workflow") as mock_task:
+    # the router imports the task lazily inside the handler, so patch it where it is defined
+    with patch("app.tasks.workflow.execute_workflow") as mock_task:
         mock_task.apply_async.return_value = mock_result
         res = await client.post(
             f"/api/v1/workflow/{workflow['id']}/run",
