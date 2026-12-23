@@ -160,7 +160,7 @@ async def test_list_knowledge(client, admin_headers):
     )
     res = await client.get("/api/v1/workspace/knowledge", headers=admin_headers)
     assert res.status_code == 200
-    assert len(res.json()) >= 1
+    assert len(res.json()["items"]) >= 1
 
 
 async def test_knowledge_user_isolation(client, admin_headers, user_headers):
@@ -172,7 +172,7 @@ async def test_knowledge_user_isolation(client, admin_headers, user_headers):
     )
     res = await client.get("/api/v1/workspace/knowledge", headers=user_headers)
     assert res.status_code == 200
-    names = [k["name"] for k in res.json()]
+    names = [k["name"] for k in res.json()["items"]]  # cursor pagination: {items, next_cursor}
     assert "secret.txt" not in names
 
 
