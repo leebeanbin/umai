@@ -58,8 +58,8 @@ jobs:
           # so exporting to another name and diffing always failed.
           cd backend && uv export --no-dev --no-hashes -o requirements.txt
           git diff --exit-code requirements.txt || (echo "requirements.txt is out of sync. Run: uv export --no-dev --no-hashes -o requirements.txt" && exit 1)
-      - run: cd backend && uv run ruff check app/
-      - run: cd backend && uv run pytest tests/ -x --timeout=60 -q
+      - run: cd backend && uv run ruff check app/ tests/
+      - run: cd backend && uv run pytest tests/ --timeout=60 -q
         env:
           DATABASE_URL: postgresql+asyncpg://umai:test@localhost:5432/umai_test
           REDIS_URL: redis://localhost:6379/0
