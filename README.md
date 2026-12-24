@@ -70,7 +70,7 @@
 | 1 | **Parallel Redis auth** (`asyncio.gather`) | [`deps.py`](backend/app/routers/deps.py) | Steps 2+3 of `get_current_user` run concurrently — one Redis RTT instead of two. >95% cache hit rate means most requests never touch PostgreSQL. |
 | 2 | **Three-DB Redis isolation** | [`celery_app.py`](backend/app/core/celery_app.py) | Sessions (db0), broker (db1), results (db2). `FLUSHDB db1` clears the task queue without touching live sessions or caches. |
 | 3 | **RAG cache stampede lock** | [`rag.py`](backend/app/routers/rag.py) | On cache miss, a 3-second `SET NX` lock ensures exactly one coroutine calls the embedding API per unique query. Concurrent waiters sleep 150 ms and reuse the result. |
-| 4 | **Bloom filter deduplication** | [`redis.py`](backend/app/core/redis.py) | 8 MB bitmap (2²³ bits, k=7) replaces an O(n) DB lookup for already-embedded chunks. False-positive rate 0.1% — worst case is skipping a re-embed, not data loss. |
+| 4 | **Bloom filter deduplication** | [`redis.py`](backend/app/core/redis.py) | 1 MB bitmap (2²³ bits, k=7) replaces an O(n) DB lookup for already-embedded chunks. False positives stay under 0.1% up to ~600k chunks (1.9% at 1M) — worst case is skipping a re-embed, not data loss. |
 | 5 | **Kahn's algorithm for DAG execution** | [`workflow.py`](backend/app/tasks/workflow.py) | DFS topological sort fails on diamond graphs (visits D before both B and C finish). Kahn's in-degree reduction guarantees all predecessors complete before a node executes. |
 | 6 | **DALL·E idempotency via task-scoped Redis cache** | [`image.py`](backend/app/tasks/image.py) | Each task caches its result at `task:dalle:{task_id}` (TTL 2h). On Celery retry, the cached image is returned — no second API call, no second charge. |
 
@@ -123,16 +123,19 @@
 
 ## Performance at a Glance
 
-| Metric | Value | Mechanism |
+Computed from the code's constants (reproducible by arithmetic, not timed):
+
+| Metric | Value | Basis |
 |---|---|---|
-| Auth latency (cache hit) | **< 2 ms** | Parallel Redis steps 2+3 via `asyncio.gather` |
-| Auth latency (cold / DB fallback) | **< 8 ms** | Single PostgreSQL query; only on first request per session |
-| Embedding API cost reduction | **40–60%** | 24-hour Redis cache keyed on `MD5(query + model_name)` |
-| Bloom filter memory (1M chunks) | **8 MB fixed** | 2²³-bit BITFIELD vs ~32 MB Python `set` of SHA-256 hashes |
-| DAU tracking memory (1M users) | **12 KB fixed** | HyperLogLog vs ~20 MB `SADD` set |
-| Ollama embedding parallelism | **~7× speedup** | 8-worker `ThreadPoolExecutor`; Ollama lacks a batch API |
-| pgvector HNSW search complexity | **O(log n)** | vs O(n) brute-force cosine on plain `vector` column |
-| Rate-limit atomicity | **exact, no races** | Lua script makes ZADD + ZREMRANGEBYSCORE + ZCARD atomic |
+| Bloom filter memory | **1 MB fixed** | 2²³-bit BITFIELD, k=7 ([`redis.py`](backend/app/core/redis.py)) |
+| Bloom false-positive rate | **0.05% at 500k chunks, 1.9% at 1M** | (1 − e^(−kn/m))^k with m = 2²³, k = 7 |
+| Same dedup with a Python `set` | **139 MB at 1M chunks, unbounded** | measured with `tracemalloc` over 1M SHA-256 hex digests |
+| DAU tracking memory | **12 KB per key** | Redis HyperLogLog, 0.81% standard error |
+| Rate-limit atomicity | **no races** | one Lua script runs ZADD + ZREMRANGEBYSCORE + ZCARD |
+
+Not benchmarked yet (design intent, no timing in this repo): auth latency on a cache hit (two Redis
+steps run in parallel with `asyncio.gather`), embedding-cache savings (24-hour cache keyed on
+`MD5(query + model_name)`), and the Ollama speed-up from 8 parallel workers.
 
 ---
 
@@ -273,7 +276,7 @@ Query string
 
 **Why HNSW over a plain vector column?** A cosine similarity scan on a plain `vector` column without an index is O(n) — performance degrades linearly as documents grow. HNSW (Hierarchical Navigable Small World) finds approximate nearest neighbors in O(log n), trading ~5% accuracy for 100× speed at scale. The `knowledge_chunks` table with a dedicated `vector` column exists specifically because pgvector HNSW indexes cannot be built on JSONB arrays.
 
-**Embedding cache design** — Key: `MD5(query_text + model_name)`. TTL: 24 hours. Estimated API cost reduction: 40–60% on repeated queries.
+**Embedding cache design** — Key: `MD5(query_text + model_name)`. TTL: 24 hours. Repeated queries skip the embedding API call (savings not measured yet).
 
 Two extra protections applied on every cache hit:
 1. **Dimension validation** — if the cached vector's dimension mismatches stored vectors (e.g. after switching from OpenAI 1536-dim to Ollama 768-dim), the stale cache entry is discarded and a fresh embedding is generated.
@@ -430,11 +433,11 @@ Chosen when O(1) bounded memory matters more than 100% precision:
 
 | Structure | Location | Use case | Space | Accuracy |
 |---|---|---|---|---|
-| **Bloom filter** | `bloom_add` / `bloom_check` | Skip re-embedding identical chunks | 8 MB fixed (2²³ bits, k=7) | ~0.1% false positive |
+| **Bloom filter** | `bloom_add` / `bloom_check` | Skip re-embedding identical chunks | 1 MB fixed (2²³ bits, k=7) | <0.1% false positive up to ~600k chunks |
 | **HyperLogLog** | `dau_add` / `dau_count` | Daily active user count | 12 KB fixed | ±0.81% |
 | **Sorted Set + Lua** | `check_http_rate_limit` | Sliding-window rate limiting | O(requests in window) | Exact |
 
-The Bloom filter uses `k=7` hash functions over a 2²³-bit BITFIELD. A standard Python `set` of SHA-256 hashes for 1 million chunks would use ~32 MB and grow unbounded; the Bloom filter caps at 8 MB forever.
+The Bloom filter uses `k=7` hash functions over a 2²³-bit BITFIELD. A standard Python `set` of SHA-256 hashes for 1 million chunks measured 139 MB and keeps growing; the Bloom filter stays at 1 MB.
 
 The Lua script for rate limiting makes ZADD + ZREMRANGEBYSCORE + ZCARD **atomic** — a non-atomic version has a TOCTOU race where two concurrent requests can both read "under limit" before either increments.
 
@@ -772,7 +775,7 @@ Honest accounting of design constraints — and the rationale for accepting them
 |---|---|---|
 | **`ConnectionManager` is in-memory** | WebSocket broadcast across workers | Works correctly for single-process uvicorn (the current deployment target). Multi-worker `gunicorn -w N` would require Redis Pub/Sub. Migration path is documented in `ws.py`. |
 | **Python sandbox uses `setrlimit`, not containers** | AI agent code execution | `setrlimit` resource limits are Unix-only; Windows dev requires Docker. Server deployments are always Linux. A container-based sandbox would add startup latency. |
-| **Ollama embedding has no batch API** | Knowledge base ingestion speed | Mitigated by an 8-worker `ThreadPoolExecutor` (~7× speedup). Root cause is upstream Ollama — OpenAI path uses a real batch endpoint. |
+| **Ollama embedding has no batch API** | Knowledge base ingestion speed | Mitigated by an 8-worker `ThreadPoolExecutor` (speed-up not measured yet). Root cause is upstream Ollama — OpenAI path uses a real batch endpoint. |
 | **Fine-tuning polls Together AI every 30 s** | Training progress granularity | Together AI's API does not offer webhooks. 30-second polling is coarse but does not affect training quality or final model delivery. |
 | **Single-host deployment only** | Horizontal scaling | Docker Compose on one host is the supported target. Scaling out would require an external load balancer, shared Redis, and a replicated PostgreSQL — out of scope for the current architecture. |
 | **No built-in rate-limit persistence across restarts** | Sliding-window rate limits | SlowAPI rate limits are in-memory by default. Redis-backed limits survive restarts but are not configured. Under current load this is acceptable. |

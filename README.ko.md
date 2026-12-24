@@ -70,7 +70,7 @@
 | 1 | **병렬 Redis 인증** (`asyncio.gather`) | [`deps.py`](backend/app/routers/deps.py) | `get_current_user`의 2+3단계가 동시에 실행됩니다 — Redis 왕복 2번이 아닌 1번. 캐시 히트율 >95%로 대부분의 요청이 PostgreSQL을 건드리지 않습니다. |
 | 2 | **3-DB Redis 격리** | [`celery_app.py`](backend/app/core/celery_app.py) | 세션(db0), 브로커(db1), 결과(db2). db1의 `FLUSHDB`는 태스크 큐만 지우고 라이브 세션이나 캐시에는 영향 없습니다. |
 | 3 | **RAG 캐시 스탬피드 잠금** | [`rag.py`](backend/app/routers/rag.py) | 캐시 미스 시 3초 `SET NX` 잠금이 쿼리당 정확히 하나의 코루틴만 임베딩 API를 호출하도록 보장합니다. 동시 대기자들은 150ms 후 결과를 재사용합니다. |
-| 4 | **Bloom 필터 중복 제거** | [`redis.py`](backend/app/core/redis.py) | 8 MB 비트맵(2²³비트, k=7)이 이미 임베딩된 청크를 위한 O(n) DB 조회를 대체합니다. 오탐률 0.1% — 최악의 경우는 재임베딩 건너뜀이지 데이터 손실이 아닙니다. |
+| 4 | **Bloom 필터 중복 제거** | [`redis.py`](backend/app/core/redis.py) | 1 MB 비트맵(2²³비트, k=7)이 이미 임베딩된 청크를 위한 O(n) DB 조회를 대체합니다. 오탐률은 청크 약 60만 개까지 0.1% 미만(100만 개에서 1.9%) — 최악의 경우는 재임베딩 건너뜀이지 데이터 손실이 아닙니다. |
 | 5 | **DAG 실행을 위한 Kahn 알고리즘** | [`workflow.py`](backend/app/tasks/workflow.py) | DFS 위상 정렬은 다이아몬드 그래프에서 B와 C가 완료되기 전에 D를 방문합니다. Kahn의 진입 차수 감소 방식은 노드가 실행되기 전 모든 선행 노드가 완료됨을 보장합니다. |
 | 6 | **태스크 범위 Redis 캐시를 통한 DALL·E 멱등성** | [`image.py`](backend/app/tasks/image.py) | 각 태스크는 `task:dalle:{task_id}` (TTL 2시간)에 결과를 캐시합니다. Celery 재시도 시 캐시된 이미지를 반환 — 두 번째 API 호출도, 두 번째 청구도 없습니다. |
 
@@ -123,16 +123,18 @@
 
 ## 성능 지표
 
-| 지표 | 값 | 방식 |
+코드의 상수로 계산한 값 (시간을 잰 것이 아니라 산수로 다시 확인할 수 있음):
+
+| 지표 | 값 | 근거 |
 |---|---|---|
-| 인증 레이턴시 (캐시 히트) | **< 2 ms** | `asyncio.gather`로 Redis 2+3단계 병렬 실행 |
-| 인증 레이턴시 (콜드 / DB 폴백) | **< 8 ms** | 세션당 첫 요청에만 단일 PostgreSQL 쿼리 |
-| 임베딩 API 비용 절감 | **40–60%** | `MD5(쿼리 + 모델명)` 키의 24시간 Redis 캐시 |
-| Bloom 필터 메모리 (100만 청크) | **8 MB 고정** | 2²³비트 BITFIELD vs SHA-256 해시 Python `set` ~32 MB |
-| DAU 추적 메모리 (100만 사용자) | **12 KB 고정** | HyperLogLog vs `SADD` set ~20 MB |
-| Ollama 임베딩 병렬화 | **~7× 속도 향상** | 8 워커 `ThreadPoolExecutor`; Ollama는 배치 API 없음 |
-| pgvector HNSW 검색 복잡도 | **O(log n)** | 평범한 `vector` 컬럼의 O(n) 브루트포스 코사인 대비 |
-| 레이트 리밋 원자성 | **정확, 레이스 없음** | Lua 스크립트로 ZADD + ZREMRANGEBYSCORE + ZCARD 원자화 |
+| Bloom 필터 메모리 | **1 MB 고정** | 2²³비트 BITFIELD, k=7 ([`redis.py`](backend/app/core/redis.py)) |
+| Bloom 오탐률 | **청크 50만 개에서 0.05%, 100만 개에서 1.9%** | (1 − e^(−kn/m))^k, m = 2²³, k = 7 |
+| 같은 중복 제거를 Python `set`으로 | **100만 개에 139 MB, 계속 증가** | SHA-256 hex 100만 개를 `tracemalloc`으로 측정 |
+| DAU 추적 메모리 | **키당 12 KB** | Redis HyperLogLog, 표준오차 0.81% |
+| Rate limit 원자성 | **경쟁 없음** | Lua 스크립트 하나로 ZADD + ZREMRANGEBYSCORE + ZCARD |
+
+아직 측정하지 않은 것 (설계 의도이며 이 저장소에 측정 코드 없음): 캐시 히트 시 인증 지연(Redis 두 단계를
+`asyncio.gather`로 병렬 실행), 임베딩 캐시의 비용 절감(`MD5(쿼리 + 모델명)` 키, 24시간), Ollama 8 워커 병렬화의 속도 향상.
 
 ---
 
@@ -273,7 +275,7 @@ PDF/DOCX/TXT/MD 업로드
 
 **왜 HNSW인가?** 인덱스 없는 평범한 `vector` 컬럼의 코사인 유사도 스캔은 O(n)으로 문서가 늘어날수록 선형적으로 느려집니다. HNSW(Hierarchical Navigable Small World)는 약 5%의 정확도를 희생하고 O(log n)에 근사 최근접 이웃을 찾아 대규모에서 100배 속도를 제공합니다.
 
-**임베딩 캐시 설계** — 키: `MD5(쿼리 텍스트 + 모델명)`. TTL: 24시간. 예상 API 비용 절감: 반복 쿼리 대비 40~60%.
+**임베딩 캐시 설계** — 키: `MD5(쿼리 텍스트 + 모델명)`. TTL: 24시간. 반복 쿼리는 임베딩 API를 다시 부르지 않습니다(절감률은 아직 측정 안 함).
 
 캐시 히트 시 두 가지 추가 보호 적용:
 1. **차원 검증** — 캐시된 벡터 차원이 저장된 벡터와 불일치하면 (예: OpenAI 1536차원 → Ollama 768차원 전환 후) 오래된 캐시를 폐기하고 새 임베딩을 생성합니다.
@@ -413,11 +415,11 @@ count = await redis.pfcount(f"dau:{today}")  # ±0.81% 정확도
 
 | 구조 | 위치 | 사용 사례 | 공간 | 정확도 |
 |---|---|---|---|---|
-| **Bloom 필터** | `bloom_add` / `bloom_check` | 동일한 청크 재임베딩 건너뜀 | 8 MB 고정 (2²³비트, k=7) | ~0.1% 오탐 |
+| **Bloom 필터** | `bloom_add` / `bloom_check` | 동일한 청크 재임베딩 건너뜀 | 1 MB 고정 (2²³비트, k=7) | 약 60만 청크까지 0.1% 미만 오탐 |
 | **HyperLogLog** | `dau_add` / `dau_count` | 일일 활성 사용자 수 | 12 KB 고정 | ±0.81% |
 | **Sorted Set + Lua** | `check_http_rate_limit` | 슬라이딩 윈도우 레이트 리밋 | O(윈도우 내 요청 수) | 정확 |
 
-Bloom 필터는 2²³비트 BITFIELD에서 `k=7`개의 해시 함수를 사용합니다. 100만 개 청크에 대한 SHA-256 해시의 Python `set`은 ~32 MB를 사용하고 무제한 증가하지만 Bloom 필터는 영원히 8 MB에 고정됩니다.
+Bloom 필터는 2²³비트 BITFIELD에서 `k=7`개의 해시 함수를 사용합니다. 100만 개 청크에 대한 SHA-256 해시의 Python `set`은 측정해 보니 139 MB였고 계속 늘어나지만, Bloom 필터는 1 MB에 머뭅니다.
 
 레이트 리밋을 위한 Lua 스크립트는 ZADD + ZREMRANGEBYSCORE + ZCARD를 **원자적**으로 만듭니다 — 비원자적 버전은 두 개의 동시 요청이 어느 쪽도 증가하기 전에 "한도 미만"으로 읽는 TOCTOU 레이스 조건이 있습니다.
 
@@ -754,7 +756,7 @@ celery -A app.core.celery_app worker \
 |---|---|---|
 | **`ConnectionManager`가 in-memory** | 워커 간 WebSocket 브로드캐스트 | 단일 프로세스 uvicorn (현재 배포 대상)에서 올바르게 작동. 멀티 워커 `gunicorn -w N`에는 Redis Pub/Sub 필요. 마이그레이션 경로가 `ws.py`에 문서화됨. |
 | **Python 샌드박스가 컨테이너 아닌 `setrlimit` 사용** | AI 에이전트 코드 실행 | `setrlimit` 리소스 제한은 Unix 전용; Windows 개발은 Docker 필요. 서버 배포는 항상 Linux. 컨테이너 기반 샌드박스는 시작 레이턴시 증가. |
-| **Ollama 임베딩에 배치 API 없음** | 지식 베이스 수집 속도 | 8 워커 `ThreadPoolExecutor`로 완화(~7× 속도 향상). 근본 원인은 upstream Ollama — OpenAI 경로는 실제 배치 엔드포인트 사용. |
+| **Ollama 임베딩에 배치 API 없음** | 지식 베이스 수집 속도 | 8 워커 `ThreadPoolExecutor`로 완화(속도 향상 폭은 아직 측정 안 함). 근본 원인은 upstream Ollama — OpenAI 경로는 실제 배치 엔드포인트 사용. |
 | **파인튜닝이 Together AI를 30초마다 폴링** | 학습 진행률 세분성 | Together AI API가 웹훅을 제공하지 않음. 30초 폴링은 거칠지만 학습 품질이나 최종 모델 전달에는 영향 없음. |
 | **단일 호스트 배포만 지원** | 수평 확장 | Docker Compose 단일 호스트가 지원 대상. 확장은 외부 로드 밸런서, 공유 Redis, 복제 PostgreSQL 필요 — 현재 아키텍처 범위 외. |
 | **재시작 간 레이트 리밋 영속성 없음** | 슬라이딩 윈도우 레이트 리밋 | SlowAPI 레이트 리밋은 기본적으로 in-memory. Redis 백업 한계는 재시작 후 살아남지만 현재 구성되지 않음. 현재 부하 수준에서는 허용 가능. |
